@@ -61,6 +61,14 @@
 /processorParam:Version=3.8.5.0
 /build:effects/sceneTransitionEffect.fx
 
+#begin effects/shadowHullEffect.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/processorParam:Defines=
+/processorParam:Version=3.8.5.0
+/build:effects/shadowHullEffect.fx
+
 #begin images/angled.png
 /importer:TextureImporter
 /processor:TextureProcessor

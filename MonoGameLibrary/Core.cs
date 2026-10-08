@@ -104,6 +104,10 @@ public class Core : Game
     /// </summary>  
     public static Material DeferredCompositeMaterial { get; private set; }
 
+    /// <summary>  
+    /// The  material that draws shadow hulls  
+    /// </summary>  
+    public static Material ShadowHullMaterial { get; private set; }
 
     /// <summary>
     /// Creates a new Core instance.
@@ -206,9 +210,11 @@ public class Core : Game
         PointLightMaterial.IsDebugVisible = false;
 
         DeferredCompositeMaterial = SharedContent.WatchMaterial("effects/deferredCompositeEffect");
-        DeferredCompositeMaterial.IsDebugVisible = true;
-    }
+        DeferredCompositeMaterial.IsDebugVisible = false;
 
+        ShadowHullMaterial = SharedContent.WatchMaterial("effects/shadowHullEffect");
+        ShadowHullMaterial.IsDebugVisible = true;
+    }
 
     protected override void UnloadContent()
     {
@@ -225,7 +231,13 @@ public class Core : Game
 
         PointLightMaterial.Update();
 
+        DeferredCompositeMaterial.SetParameter("ScreenSize", new Vector2(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height));
+        DeferredCompositeMaterial.SetParameter("BoxBlurStride", .18f);
         DeferredCompositeMaterial.Update();
+
+        ShadowHullMaterial.SetParameter("ShadowFadeStartDistance", .013f);
+        ShadowHullMaterial.SetParameter("ShadowFadeEndDistance", .13f);
+        ShadowHullMaterial.Update();
 
         // Update the input manager.
         Input.Update(gameTime);

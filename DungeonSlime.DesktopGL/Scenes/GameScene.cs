@@ -70,6 +70,9 @@ public class GameScene : Scene
     // A list of point lights to be rendered  
     private List<PointLight> _lights = new List<PointLight>();
 
+    // A list of shadow casters for all the lights  
+    private List<ShadowCaster> _shadowCasters = new List<ShadowCaster>();
+
     public override void Initialize()
     {
         // LoadContent is called during base.Initialize().
@@ -129,45 +132,25 @@ public class GameScene : Scene
         {
             Position = new Vector2(260, 100),
             Color = Color.CornflowerBlue,
-            Radius = 500
+            Radius = 600
         });
+
         // torch 2
-        _lights.Add(new PointLight
-        {
-            Position = new Vector2(520, 100),
-            Color = Color.CornflowerBlue,
-            Radius = 500
-        });
-        // torch 3
-        _lights.Add(new PointLight
-        {
-            Position = new Vector2(740, 100),
-            Color = Color.CornflowerBlue,
-            Radius = 500
-        });
-        // torch 4
         _lights.Add(new PointLight
         {
             Position = new Vector2(1000, 100),
             Color = Color.CornflowerBlue,
-            Radius = 500
+            Radius = 600
         });
 
-        // random lights
+        // underlight
         _lights.Add(new PointLight
         {
-            Position = new Vector2(Random.Shared.Next(50, 400), 400),
+            Position = new Vector2(600, 660),
             Color = Color.MonoGameOrange,
-            Radius = 500
-        });
-        _lights.Add(new PointLight
-        {
-            Position = new Vector2(Random.Shared.Next(650, 1200), 300),
-            Color = Color.MonoGameOrange,
-            Radius = 500
+            Radius = 1200
         });
     }
-
 
     private void OnResumeButtonClicked(object sender, EventArgs args)
     {
@@ -272,10 +255,8 @@ public class GameScene : Scene
         {
             _debugPause = !_debugPause;
         }
-        if (_debugPause) return;
 
-        // Debug
-        //return; // Remove this line to enable the game update logic
+        if (_debugPause) return;
 
         // Ensure the UI is always updated.
         _ui.Update(gameTime);
@@ -286,12 +267,15 @@ public class GameScene : Scene
         var slimePosition = new Vector2(_slime?.GetBounds().X ?? center.X, _slime?.GetBounds().Y ?? center.Y);
         var offset = .01f * (slimePosition - center);
         _camera.LookOffset = offset;
-        //_gameMaterial.SetParameter("MatrixTransform", _camera.CalculateMatrixTransform());
 
         var matrixTransform = _camera.CalculateMatrixTransform();
         _gameMaterial.SetParameter("MatrixTransform", matrixTransform);
         Core.PointLightMaterial.SetParameter("MatrixTransform", matrixTransform);
         Core.PointLightMaterial.SetParameter("ScreenSize", new Vector2(Core.GraphicsDevice.Viewport.Width, Core.GraphicsDevice.Viewport.Height));
+        Core.ShadowHullMaterial.SetParameter("MatrixTransform", matrixTransform);
+        Core.ShadowHullMaterial.SetParameter("ScreenSize", new Vector2(Core.GraphicsDevice.Viewport.Width, Core.GraphicsDevice.Viewport.Height));
+
+        if (_debugPause) return;
 
         if (_state != GameState.Playing)
         {
@@ -337,9 +321,6 @@ public class GameScene : Scene
 
         // Perform collision checks
         CollisionChecks(gameTime);
-
-        // Move some lights around for artistic effect  
-        MoveLightsAround(gameTime);
     }
 
     private void CollisionChecks(GameTime gameTime)
@@ -586,13 +567,33 @@ public class GameScene : Scene
         // Always end the sprite batch when finished.
         Core.SpriteBatch.End();
 
-        // start rendering the lights  
-        _deferredRenderer.StartLightPhase();
+        // render the shadow buffers  
+        var casters = new List<ShadowCaster>();
+        casters.AddRange(_shadowCasters);
+        casters.AddRange(_slime.ShadowCasters);
+        casters.Add(_bat.ShadowCaster);
 
-        PointLight.Draw(Core.SpriteBatch, _lights, _deferredRenderer.NormalBuffer);
+        // PointLight.DrawShadows(_lights, casters);
+        // _deferredRenderer.StartLightPhase();
+        // PointLight.Draw(Core.SpriteBatch, _lights, _deferredRenderer.NormalBuffer);
+
+        // start rendering the lights  
+        _deferredRenderer.DrawLights(_lights, casters, (blend, stencil) =>
+        {
+            Core.SpriteBatch.Begin(
+                effect: _gameMaterial.Effect,
+                depthStencilState: stencil,
+                blendState: blend);
+            _slime.Draw(_ => { });
+            Core.SpriteBatch.End();
+        });
 
         _deferredRenderer.Finish();
         _deferredRenderer.DrawComposite();
+
+        // Core.SpriteBatch.Begin();
+        // Core.SpriteBatch.Draw(_lights[0].ShadowBuffer, Vector2.Zero, Color.White);
+        // Core.SpriteBatch.End();
 
         // Draw the UI.
         _ui.Draw();

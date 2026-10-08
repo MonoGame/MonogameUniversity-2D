@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Audio;
 using MonoGameLibrary;
@@ -25,6 +26,11 @@ public class Bat
     /// </summary>
     public Vector2 Position { get; set; }
 
+    /// <summary>  
+    /// The shadow caster for this bat  
+    /// </summary>  
+    public ShadowCaster ShadowCaster { get; private set; }
+
     /// <summary>
     /// Creates a new Bat using the specified animated sprite and sound effect.
     /// </summary>
@@ -34,6 +40,8 @@ public class Bat
     {
         _sprite = sprite;
         _bounceSoundEffect = bounceSoundEffect;
+        ShadowCaster = ShadowCaster.SimplePolygon(Point.Zero, radius: 10, sides: 12);
+
     }
 
     /// <summary>
@@ -114,6 +122,10 @@ public class Bat
 
         // Update the position of the bat based on the velocity.
         Position += _velocity;
+
+        // Update the position of the shadow caster. Move it up a bit due to the bat's artwork.  
+        var size = new Vector2(_sprite.Width, _sprite.Height);
+        ShadowCaster.Position = Position - Vector2.UnitY * 10 + size * .5f;
     }
 
     /// <summary>

@@ -1,8 +1,11 @@
 ﻿#if OPENGL
 	#define SV_POSITION POSITION
+    #define sample2D(textureName, uv) tex2D(textureName##Sampler, uv)
 	#define VS_SHADERMODEL vs_3_0
 	#define PS_SHADERMODEL ps_3_0
 #else
+    #define sample2D(textureName, uv) textureName.Sample(textureName##Sampler, uv) 
+    #define sampler2D SamplerState
 	#define VS_SHADERMODEL vs_4_0_level_9_1
 	#define PS_SHADERMODEL ps_4_0_level_9_1
 #endif
@@ -65,7 +68,7 @@ float4 MainPS(LightVertexShaderOutput input) : COLOR {
     float2 screenCoords = .5*(input.ScreenData.xy + 1);
     screenCoords.y = 1 - screenCoords.y;
 
-    float4 normal = tex2D(NormalBufferSampler,screenCoords);
+    float4 normal = sample2D(NormalBuffer, screenCoords);
     // flip the y of the normals, because the art assets have them backwards.
     normal.y = 1 - normal.y;
 

@@ -46,6 +46,9 @@ public class Slime
     // The size of the slime
     public int Size => _segments.Count;
 
+    // A list of shadow casters for all the lights  
+    private List<ShadowCaster> _shadowCasters = new List<ShadowCaster>();
+    public List<ShadowCaster> ShadowCasters => _shadowCasters;
 
     /// <summary>
     /// Creates a new Slime using the specified animated sprite.
@@ -220,6 +223,25 @@ public class Slime
 
         // Update the movement lerp offset amount
         _movementProgress = (float)(_movementTimer.TotalSeconds / s_movementTime.TotalSeconds);
+
+        // Update the shadow casters
+        if (_shadowCasters.Count != _segments.Count)
+        {
+            _shadowCasters = new List<ShadowCaster>(_segments.Count);
+            for (var i = 0; i < _segments.Count; i++)
+            {
+                _shadowCasters.Add(ShadowCaster.SimplePolygon(Point.Zero, radius: 30, sides: 12));
+            }
+        }
+
+        // move the shadow casters to the current segment positions
+        for (var i = 0; i < _segments.Count; i++)
+        {
+            var segment = _segments[i];
+            Vector2 pos = Vector2.Lerp(segment.At, segment.To, _movementProgress);
+            var size = new Vector2(_sprite.Width, _sprite.Height);
+            _shadowCasters[i].Position = pos + size * .5f;
+        }
     }
 
     /// <summary>

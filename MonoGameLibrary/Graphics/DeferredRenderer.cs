@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -19,6 +21,26 @@ public class DeferredRenderer
     /// A texture that holds the normal sprite drawings  
     /// </summary>  
     public RenderTarget2D NormalBuffer { get; set; }
+
+    /// <summary>  
+    /// The state used when writing shadow hulls  
+    /// </summary>  
+    private DepthStencilState _stencilWrite;
+
+    /// <summary>  
+    /// The state used when drawing point lights  
+    /// </summary>  
+    private DepthStencilState _stencilTest;
+
+    /// <summary>  
+    /// A custom blend state that wont write any color data  
+    /// </summary>  
+    private BlendState _shadowBlendState;
+
+    /// <summary>
+    /// The state that will be ignored from shadows
+    /// </summary>
+    private DepthStencilState _stencilShadowExclude;
 
 
     public DeferredRenderer()
@@ -48,6 +70,69 @@ public class DeferredRenderer
             mipMap: false,
             preferredFormat: SurfaceFormat.Color,
             preferredDepthFormat: DepthFormat.None);
+
+        _stencilWrite = new DepthStencilState
+        {
+            // instruct MonoGame to use the stencil buffer
+            StencilEnable = true,
+
+            // instruct every fragment to interact with the stencil buffer
+            StencilFunction = CompareFunction.LessEqual,
+
+            // every operation will replace the current value in the stencil buffer
+            //  with whatever value is in the ReferenceStencil variable
+            StencilPass = StencilOperation.IncrementSaturation,
+
+            // this is the value that will be written into the stencil buffer
+            ReferenceStencil = 1,
+
+            // ignore depth from the stencil buffer write/reads  
+            DepthBufferEnable = false
+        };
+
+        _stencilTest = new DepthStencilState
+        {
+            // instruct MonoGame to use the stencil buffer
+            StencilEnable = true,
+
+            // instruct only fragments that have a current value EQUAl to the
+            //  ReferenceStencil value to interact
+            StencilFunction = CompareFunction.GreaterEqual,
+
+            // '1' and `0` are the "non shadow" values
+            ReferenceStencil = 1,
+
+            // do not change the value of the stencil buffer. KEEP the current value.
+            StencilPass = StencilOperation.Keep,
+
+            // ignore depth from the stencil buffer write/reads
+            DepthBufferEnable = false
+        };
+
+        _shadowBlendState = new BlendState
+        {
+            // no color channels will be written into the render target  
+            ColorWriteChannels = ColorWriteChannels.None
+        };
+
+        _stencilShadowExclude = new DepthStencilState
+        {
+            // instruct MonoGame to use the stencil buffer
+            StencilEnable = true,
+
+            // in the setup, always set the pixel to '0'
+            StencilFunction = CompareFunction.Always,
+
+            // Write a '0' anywhere we don't want a shadow to appear
+            ReferenceStencil = 0,
+
+            // Overwrite the current value
+            StencilPass = StencilOperation.Replace,
+
+            // ignore depth from the stencil buffer write/reads
+            DepthBufferEnable = false
+        };
+
     }
 
     public void StartColorPhase()
@@ -153,4 +238,55 @@ public class DeferredRenderer
         Core.SpriteBatch.End();
     }
 
+    public void DrawLights(List<PointLight> lights, List<ShadowCaster> shadowCasters, Action<BlendState, DepthStencilState> prepareStencil)
+    {
+        Core.GraphicsDevice.SetRenderTarget(LightBuffer);
+        Core.GraphicsDevice.Clear(Color.Black);
+
+        foreach (var light in lights)
+        {
+            var diameter = light.Radius * 2;
+            var rect = new Rectangle(
+                (int)(light.Position.X - light.Radius),
+                (int)(light.Position.Y - light.Radius),
+                diameter, diameter);
+
+            Core.GraphicsDevice.Clear(ClearOptions.Stencil, Color.Black, 0, 1);
+
+            // Anything that draws in this setup will set the stencil back to '0'. This '0' acts as a "don't draw a shadow here". 
+            prepareStencil?.Invoke(_shadowBlendState, _stencilShadowExclude);
+
+            Core.ShadowHullMaterial.SetParameter("LightPosition", light.Position);
+            Core.SpriteBatch.Begin(
+                depthStencilState: _stencilWrite,
+                effect: Core.ShadowHullMaterial.Effect,
+                blendState: _shadowBlendState,
+                rasterizerState: RasterizerState.CullNone
+            );
+
+            foreach (var caster in shadowCasters)
+            {
+                for (var i = 0; i < caster.Points.Count; i++)
+                {
+                    var a = caster.Position + caster.Points[i];
+                    var b = caster.Position + caster.Points[(i + 1) % caster.Points.Count];
+
+                    var screenSize = new Vector2(LightBuffer.Width, LightBuffer.Height);
+                    var aToB = (b - a) / screenSize;
+                    var packed = PointLight.PackVector2_SNorm(aToB);
+                    Core.SpriteBatch.Draw(Core.Pixel, a, packed);
+                }
+            }
+            Core.SpriteBatch.End();
+
+            Core.SpriteBatch.Begin(
+                depthStencilState: _stencilTest,
+                effect: Core.PointLightMaterial.Effect,
+                blendState: BlendState.Additive
+            );
+
+            Core.SpriteBatch.Draw(NormalBuffer, rect, light.Color);
+            Core.SpriteBatch.End();
+        }
+    }
 }
